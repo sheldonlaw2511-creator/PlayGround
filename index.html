@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Ember & Ash</title>
+  <style>
+    :root { --ink:#15152b; --cream:#fff4d6; --gold:#f6c453; --red:#b84a3b; --green:#5e9e58; }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#090914; font-family:"Courier New",monospace; }
+    #game { position:relative; width:100vw; height:100vh; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 50% 40%,#20204a 0,#090914 72%); }
+    canvas { image-rendering:pixelated; image-rendering:crisp-edges; box-shadow:0 20px 70px #000c; }
+    #ui { position:absolute; inset:0; pointer-events:none; color:var(--cream); }
+    .panel { background:#17172bdd; border:3px solid #4c4c70; box-shadow:inset 0 0 0 2px #24243e, 0 5px 0 #080811; }
+    #hud { position:absolute; left:18px; top:14px; width:270px; height:82px; display:flex; gap:10px; align-items:center; padding:8px 12px; }
+    #portrait { width:60px; height:60px; background:linear-gradient(#d7a060 0 55%,#244c55 56%); border:3px solid #77769a; position:relative; }
+    #portrait:before { content:""; position:absolute; width:32px;height:22px;left:11px;top:17px;background:#e4b16d;border-radius:45% 45% 20% 20%;box-shadow:0 -11px 0 #492e31; }
+    #portrait:after { content:""; position:absolute; width:44px;height:10px;left:5px;bottom:5px;background:#315e63; }
+    #bars { flex:1; }
+    .name { font-weight:bold; font-size:14px; margin-bottom:5px; text-shadow:2px 2px #080811; }
+    .bar { height:12px; background:#090911; border:2px solid #77769a; margin:4px 0; position:relative; }
+    .bar i { display:block;height:100%; transition:width .25s; }
+    #hp i { background:linear-gradient(#ff8170,#b84a3b); width:100%; } #mp i { background:linear-gradient(#71b9db,#3e669c); width:100%; }
+    #level { position:absolute; left:18px; top:102px; font-size:11px; text-shadow:2px 2px #000; }
+    #xp { position:absolute; left:18px; top:118px; width:270px; height:7px; background:#090911; border:1px solid #77769a; }
+    #xp i { display:block;height:100%;background:#dcae4a;width:0%; }
+    #quest { position:absolute; right:18px; top:14px; width:260px; padding:10px 12px; }
+    #quest h3 { margin:0 0 7px; color:#f6c453; font-size:12px; letter-spacing:1px; }
+    #quest p { margin:3px 0; font-size:11px; line-height:16px; }
+    #dialogue { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); width:min(760px,calc(100% - 40px)); min-height:115px; padding:14px 18px; display:none; }
+    #dialogue strong { color:#f6c453; } #dialogue p { font-size:14px; line-height:21px; margin:5px 0 0; }
+    #prompt { position:absolute; color:#fff4d6; background:#17172bee; border:2px solid #77769a; font-size:11px; padding:5px 8px; transform:translate(-50%, -120%); display:none; text-shadow:1px 1px #000; }
+    #controls { position:absolute; left:18px; bottom:16px; font-size:10px; line-height:17px; text-shadow:2px 2px #000; }
+    kbd { background:#ece5c9;color:#17172b;border:0;padding:1px 4px;font-family:inherit;font-weight:bold; }
+    #toast { position:absolute; left:50%; top:24px; transform:translateX(-50%); background:#17172bee; border:2px solid #77769a; padding:8px 14px; font-size:12px; opacity:0; transition:.25s; }
+    #title { position:absolute; inset:0; background:linear-gradient(#11112bcc,#090914ee); display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:auto; z-index:10; }
+    #title h1 { margin:0 0 4px; color:#f6c453; font-size:48px; letter-spacing:5px; text-shadow:5px 5px #743333; }
+    #title h2 { margin:0 0 38px; color:#aeb3cc; font-size:13px; letter-spacing:8px; }
+    .btn { border:3px solid #77769a; background:#252547; color:#fff4d6; min-width:220px; padding:13px 18px; font:bold 14px "Courier New"; cursor:pointer; box-shadow:0 5px 0 #090911; }
+    .btn:hover { background:#35355d; transform:translateY(-1px); }
+    #title .foot { position:absolute; bottom:25px; font-size:10px; color:#77769a; }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <canvas id="c"></canvas>
+    <div id="ui">
+      <div id="hud" class="panel"><div id="portrait"></div><div id="bars"><div class="name">KAEL <span style="color:#77769a">LV. <b id="lv">1</b></span></div><div id="hp" class="bar"><i></i></div><div id="mp" class="bar"><i></i></div></div></div>
+      <div id="level">EXP</div><div id="xp"><i></i></div>
+      <div id="quest" class="panel"><h3>◆ QUEST JOURNAL</h3><p id="questText">Find a way through the Hollow</p><p id="questCount"></p></div>
+      <div id="prompt"></div>
+      <div id="dialogue" class="panel"><strong id="speaker"></strong><p id="speech"></p></div>
+      <div id="toast"></div>
+      <div id="controls"><kbd>WASD</kbd> Move &nbsp; <kbd>E</kbd> Act &nbsp; <kbd>J</kbd> Attack &nbsp; <kbd>I</kbd> Inventory</div>
+      <div id="title"><h1>EMBER &amp; ASH</h1><h2>THE HOLLOW ROAD</h2><button id="start" class="btn">BEGIN JOURNEY</button><div class="foot">A 32-BIT TALE</div></div>
+    </div>
+  </div>
+<script>
+const C=document.getElementById('c'), X=C.getContext('2d');
+const W=480,H=270,CX=W/2,CY=H/2;
+C.width=W;C.height=H;
+function fit(){ let s=Math.min(innerWidth/W,innerHeight/H); C.style.width=(W*s)+'px';C.style.height=(H*s)+'px'; } addEventListener('resize',fit);fit();
+X.imageSmoothingEnabled=false;
+const keys={}, npcDialogue=[];
+addEventListener('keydown',e=>{keys[e.key.toLowerState?.()||e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')act();if(e.key.toLowerCase()==='j')attack();if(e.key.toLowerCase()==='i')toggleInv();});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+const world={w:720,h:540};
+let cam={x:0,y:0},started=false,dialogue=null,inventory=false,toastTimer=0;
+const player={x:360,y:420,vx:0,vy:0,dir:2,hp:100,maxHp:100,mp:60,maxMp:60,lv:1,xp:0,coins:34,atk:12,invuln:0,step:0};
+const enemies=[
+ {x:220,y:330,hp:38,maxHp:38,type:'slime',dead:false,hit:0}, {x:560,y:250,hp:38,maxHp:38,type:'slime',dead:false,hit:0},
+ {x:610,y:420,hp:52,maxHp:52,type:'wraith',dead:false,hit:0}, {x:118,y:190,hp:38,maxHp:38,type:'slime',dead:false,hit:0},
+ {x:410,y:116,hp:52,maxHp:52,type:'wraith',dead:false,hit:0}
+];
+const npcs=[{x:320,y:330,name:'ELDER MARROW',txt:['The Hollow stirs once more.','Bring me proof of courage: defeat 3 Ashlings.','The old gate beyond the western grove leads to darkness.']},{x:520,y:155,name:'TOMA',txt:['I sell courage by the bottle, but no one has coins.','That red flower is an Emberblossom. Rare... and warm.']},{x:95,y:430,name:'MIRA',txt:['Stay clear of the wraiths.','A sword cut can wound a shadow, but only if you keep moving.']}];
+const quest={killed:0,target:3,complete:false};
+let slashes=[],particles=[];
+
+function rect(x,y,w,h,c){X.fillStyle=c;X.fillRect(Math.round(x),Math.round(y),w,h)}
+function text(s,x,y,c='#fff4d6',size=10){X.fillStyle=c;X.font=`bold ${size}px Courier New`;X.fillText(s,Math.round(x),Math.round(y));}
+
+function drawTree(x,y){rect(x-8,y-5,16,13,'#3a2c28');rect(x-14,y-17,28,18,'#203e31');rect(x-10,y-25,20,16,'#2c5540');rect(x-5,y-31,10,13,'#3c6845');rect(x-12,y-7,24,5,'#1a3028');}
+function drawRock(x,y,s=1){rect(x-7*s,y-3*s,14*s,7*s,'#68677a');rect(x-4*s,y-6*s,8*s,4*s,'#89889a');rect(x+3*s,y-1*s,4*s,5*s,'#4a4a5d');}
+function worldRect(a,b,c,d,col){rect(a-cam.x,b-cam.y,c,d,col)}
+
+function drawWorld(){
+  rect(0,0,W,H,'#8ba05a');
+  // grass texture
+  for(let y=-((cam.y%16));y<H;y+=16)for(let x=-((cam.x%16));x<W;x+=16){ if((x+y/16*3)&1) rect(x,y,2,2,'#839653'); }
+  // paths
+  worldRect(0,395,720,58,'#b29d65'); worldRect(365,0,58,540,'#b29d65'); worldRect(0,420,720,16,'#9d8d5c');
+  // river
+  worldRect(670,0,50,540,'#3a7890'); worldRect(678,0,8,540,'#5f9fa5');
+  // village
+  drawHouse(270,260,'#6b4938');drawHouse(430,290,'#704739');
+  // gate
+  worldRect(30,65,82,76,'#4b5260'); worldRect(38,73,66,58,'#25273a'); rect(38-cam.x,73-cam.y,66,8,'#77796f');
+  // props and trees
+  [[55,155],[145,130],[174,238],[278,175],[300,500],[520,370],[598,90],[640,210],[82,310],[205,80],[500,500],[550,480],[330,60],[240,350],[450,70],[620,330]].forEach(t=>drawTree(t[0],t[1]));
+  [[200,280],[480,390],[270,460],[580,190],[620,115],[150,360]].forEach(r=>drawRock(r[0],r[1],r[2]?r[2]:1));
+  // flowers
+  [[388,390],[410,400],[580,220],[150,470],[300,220]].forEach(f=>{worldRect(f[0],f[1],5,5,'#f1cf63');worldRect(f[0]-2,f[1]+3,9,2,'#5a8d50');});
+}
+function drawHouse(x,y,c){worldRect(x,y,95,68,c);worldRect(x-8,y-8,111,18,'#3a2a28');worldRect(x+9,y+10,77,50,'#9a7754');worldRect(x+38,y+32,19,28,'#352d2b');worldRect(x+15,y+18,16,14,'#c2b16d');worldRect(x+70,y+18,12,14,'#c2b16d');}
+
+function drawPlayer(){let sx=Math.round(player.x-cam.x),sy=Math.round(player.y-cam.y); if(player.invuln>0&&Math.floor(player.invuln/4)%2)return;
+  rect(sx-8,sy-2,16,5,'#0005');rect(sx-6,sy-12,12,14,'#315e63');rect(sx-4,sy-17,8,7,'#d9a866');rect(sx-5,sy-19,10,4,'#442e35');rect(sx-8,sy-8,3,8,'#d9a866');rect(sx+5,sy-8,3,8,'#d9a866');rect(sx-5,sy+2,4,5,'#2b2a42');rect(sx+1,sy+2,4,5,'#2b2a42');
+  if(player.dir===1)rect(sx-11,sy-10,3,12,'#bfc5cf');if(player.dir===3)rect(sx+8,sy-10,3,12,'#bfc5cf');
+}
+function drawNpc(n){let sx=n.x-cam.x,sy=n.y-cam.y;rect(sx-8,sy-2,16,5,'#0005');rect(sx-6,sy-13,12,15,'#6a4f87');rect(sx-4,sy-18,8,7,'#b87f58');rect(sx-5,sy-20,10,4,'#d7d1ba');rect(sx-5,sy+2,4,5,'#322c3b');rect(sx+1,sy+2,4,5,'#322c3b');}
+function drawEnemy(e){if(e.dead)return;let sx=e.x-cam.x,sy=e.y-cam.y;rect(sx-11,sy-2,22,4,'#0005');if(e.type==='slime'){rect(sx-9,sy-10,18,12,'#b7b84d');rect(sx-6,sy-14,12,7,'#d0cf67');rect(sx-5,sy-8,3,3,'#292a3a');rect(sx+3,sy-8,3,3,'#292a3a');}else{rect(sx-8,sy-12,16,13,'#9b7abd');rect(sx-5,sy-17,10,8,'#c5a6d7');rect(sx-5,sy-9,3,3,'#e9d88b');rect(sx+3,sy-9,3,3,'#e9d88b');rect(sx-11,sy-5,22,3,'#75608e');}}
+
+function update(){if(!started||dialogue||inventory)return;let dx=0,dy=0;if(keys['w']||keys['arrowup'])dy--;if(keys['s']||keys['arrowdown'])dy++;if(keys['a']||keys['arrowleft'])dx--;if(keys['d']||keys['arrowright'])dx++;
+ if(dx||dy){let d=Math.hypot(dx,dy);dx/=d;dy/=d;let nx=player.x+dx*1.35,ny=player.y+dy*1.35;if(nx>12&&nx<658)player.x=nx;if(ny>18&&ny<520)player.y=ny;if(Math.abs(dx)>Math.abs(dy))player.dir=dx<0?1:3;else player.dir=dy<0?0:2;player.step+=.15;} if(player.invuln>0)player.invuln--; 
+ for(let e of enemies)if(!e.dead){if(e.hit>0)e.hit--;let dist=Math.hypot(e.x-player.x,e.y-player.y);if(dist<70&&dist>12){e.x+=(player.x-e.x)/dist*.22;e.y+=(player.y-e.y)/dist*.22;}if(dist<13&&player.invuln<=0){player.hp-=8;player.invuln=50;toast('You were struck!');cam.x+=4;if(player.hp<=0){player.hp=player.maxHp;player.x=360;player.y=420;toast('The Hollow returns you to the village');}}}
+ cam.x=Math.max(0,Math.min(world.w-W,player.x-W/2));cam.y=Math.max(0,Math.min(world.h-H,player.y-H/2));updateHud();
+}
+function attack(){if(!started||dialogue||inventory)return;slashes.push({x:player.x,y:player.y,t:8,dir:player.dir});let hx=player.x+(player.dir===1?-14:player.dir===3?14:0),hy=player.y+(player.dir===0?-14:player.dir===2?14:0);for(let e of enemies)if(!e.dead&&Math.hypot(e.x-hx,e.y-hy)<28){e.hp-=player.atk;e.hit=10;for(let i=0;i<5;i++)particles.push({x:e.x,y:e.y,vx:(Math.random-.5)*2,vy:(Math.random-.5)*2,t:20,c:'#e9d88b'});if(e.hp<=0){e.dead=true;quest.killed++;player.xp+=20;if(e.type==='wraith')player.xp+=10;toast('Ashling defeated');if(quest.killed>=quest.target&&!quest.complete){quest.complete=true;toast('Quest complete! Return to Elder Marrow');}}} }
+
+function act(){if(!started)return;if(inventory){toggleInv();return}if(dialogue){dialogue.i++;if(dialogue.i>=dialogue.text.length)closeDialogue();else{document.getElementById('speech').textContent=dialogue.text[dialogue.i];}return;}let near=npcs.find(n=>Math.hypot(n.x-player.x,n.y-player.y)<28);if(near){dialogue={npc:near,i:0,text:near.txt};document.getElementById('speaker').textContent=near.name;document.getElementById('speech').textContent=near.txt[0];document.getElementById('dialogue').style.display='block';if(near.name==='ELDER MARROW'&&quest.complete){dialogue.text=['You have faced the Hollow and returned.','Take this Ember Sign. The western gate is open.','Use it well, young Kael.'];player.mp=player.maxMp;player.coins+=25;} }
+}
+function closeDialogue(){document.getElementById('dialogue').style.display='none';dialogue=null;}
+function toggleInv(){inventory=!inventory;let d=document.getElementById('dialogue');if(inventory){d.style.display='block';document.getElementById('speaker').textContent='SATCHEL';document.getElementById('speech').textContent=`Coins: ${player.coins}  ·  Ember Elixir: 2<br>HP: ${player.hp}/${player.maxHp}  ·  MP: ${player.mp}/${player.maxMp}<br><span style="color:#77769a">Press I or E to close</span>`;}else d.style.display='none';}
+function toast(s){let t=document.getElementById('toast');t.textContent=s;t.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.style.opacity=0,1800);}
+function updateHud(){document.getElementById('hp').firstElementChild.style.width=(player.hp/player.maxHp*100)+'%';document.getElementById('mp').firstElementChild.style.width=(player.mp/player.maxMp*100)+'%';document.getElementById('lv').textContent=player.lv;document.getElementById('xp').firstElementChild.style.width=(player.xp%100)+'%';document.getElementById('questCount').textContent=quest.complete?'★ Quest complete':'Ashlings defeated: '+Math.min(quest.killed,quest.target)+' / '+quest.target;if(player.xp>=player.lv*100){player.xp-=player.lv*100;player.lv++;player.maxHp+=12;player.hp=player.maxHp;player.atk+=3;toast('Level up!');}}
+
+function render(){drawWorld();npcs.forEach(drawNpc);enemies.forEach(drawEnemy);drawPlayer();
+ slashes=slashes.filter(s=>s.t-->=0);for(let s of slashes){let sx=s.x-cam.x,sy=s.y-cam.y;rect(sx+(s.dir===1?-18:s.dir===3?12:-6),sy+(s.dir===0?-20:s.dir===2?8:-6),14,3,'#fff4d6');}
+ particles=particles.filter(p=>p.t-->=0);particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;rect(p.x-cam.x,p.y-cam.y,3,3,p.c)});
+ // interaction prompt
+ let near=npcs.find(n=>Math.hypot(n.x-player.x,n.y-player.y)<28);let pr=document.getElementById('prompt');if(near&&!dialogue&&!inventory){pr.style.display='block';pr.style.left=(near.x-cam.x)/(W)*100+'%';pr.style.top=(near.y-cam.y)/(H)*100+'%';pr.textContent='E · Talk';}else pr.style.display='none';
+}
+function loop(){update();render();requestAnimationFrame(loop)}
+document.getElementById('start').onclick=()=>{document.getElementById('title').style.display='none';started=true;toast('Seek out Elder Marrow');};
+loop();
+</script>
+</body>
+</html>
